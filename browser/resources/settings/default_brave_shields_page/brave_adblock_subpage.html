@@ -1,4 +1,4 @@
-<style include="cr-shared-style settings-shared">
+<style include="cr-shared-style settings-shared md-select">
   :host {
     --selected-background-color: #F8F9FA;
     --table-header-background-color: #E9E9F4;
@@ -171,12 +171,619 @@
     --iron-icon-fill-color: var(--google-grey-500);
   }
 
+  .addon-catalog-status {
+    display: flex;
+    align-items: center;
+    gap: var(--leo-spacing-xl);
+    padding: var(--leo-spacing-xl) var(--leo-spacing-2xl);
+    margin-bottom: var(--leo-spacing-xl);
+    border-radius: var(--leo-radius-l);
+    background: var(--leo-color-container-highlight);
+  }
+
+  .addon-catalog-status-title {
+    font: var(--leo-font-default-semibold);
+    color: var(--leo-color-text-primary);
+  }
+
+  .addon-catalog-status-desc {
+    font: var(--leo-font-default-regular);
+    color: var(--leo-color-text-secondary);
+    margin-top: var(--leo-spacing-s);
+  }
+
+  .addon-catalog-header {
+    display: flex;
+    align-items: center;
+    gap: var(--leo-spacing-xl);
+  }
+
+  .addon-catalog-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--leo-spacing-m);
+    font: var(--leo-font-default-semibold);
+    color: var(--leo-color-text-primary);
+    cursor: pointer;
+  }
+
+  .addon-catalog-search {
+    margin-top: var(--leo-spacing-l);
+  }
+
+  .addon-catalog-search-icon {
+    padding: 5px;
+  }
+
+  .addon-catalog-search-icon iron-icon {
+    --iron-icon-fill-color: var(--google-grey-500);
+  }
+
+  .addon-catalog-filters {
+    display: flex;
+    align-items: center;
+    gap: var(--leo-spacing-m);
+    margin: var(--leo-spacing-l) 0 var(--leo-spacing-xl);
+  }
+
+  /* Catalog table: Add-ons | Active | Action */
+  .addon-catalog-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 72px 120px;
+    gap: var(--leo-spacing-l);
+    align-items: center;
+    padding: var(--leo-spacing-l) 0;
+    border-bottom: 1px solid var(--leo-color-divider-subtle);
+  }
+
+  .addon-catalog-row.header {
+    padding-block: var(--leo-spacing-m);
+    font: var(--leo-font-small-semibold);
+    color: var(--leo-color-text-primary);
+  }
+
+  .addon-catalog-row > :not(:first-child) {
+    justify-self: center;
+  }
+
+  /* Title + meta line, shared by catalog and My add-ons rows. */
+  .addon-info {
+    min-width: 0;
+  }
+
+  .addon-info.clickable {
+    cursor: pointer;
+  }
+
+  .addon-info.clickable:hover .addon-title {
+    text-decoration: underline;
+  }
+
+  .addon-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--leo-spacing-s);
+    margin-top: var(--leo-spacing-xs);
+    font: var(--leo-font-small-regular);
+    color: var(--leo-color-text-secondary);
+  }
+
+  .addon-meta-downloads {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    --leo-icon-size: 14px;
+  }
+
+  .addon-status-label {
+    font: var(--leo-font-small-semibold);
+    color: var(--leo-color-text-primary);
+  }
+
+  /* My add-ons list: Add-on | Action */
+  .addon-list-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--leo-spacing-l);
+    align-items: center;
+    padding: var(--leo-spacing-l) 0;
+    border-bottom: 1px solid var(--leo-color-divider-subtle);
+  }
+
+  .addon-title-line {
+    display: flex;
+    align-items: center;
+    gap: var(--leo-spacing-s);
+    flex-wrap: wrap;
+  }
+
+  .addon-title {
+    font: var(--leo-font-default-semibold);
+  }
+
+  .addon-badge-yours {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: var(--leo-radius-s);
+    background: var(--leo-color-container-interactive);
+    color: var(--leo-color-text-interactive);
+    font: var(--leo-font-x-small-semibold);
+  }
+
+
+  .addon-needs-dev-mode {
+    font: var(--leo-font-x-small-semibold);
+    color: var(--leo-color-systemfeedback-warning-text);
+  }
+
+  .addon-needs-dev-mode a {
+    color: var(--leo-color-text-interactive);
+    text-decoration: none;
+  }
+
+  .addon-action {
+    justify-self: end;
+  }
+
+
+  .addon-catalog-expand {
+    margin: var(--leo-spacing-l) 0;
+  }
+
+  .addon-download-banner {
+    padding: var(--leo-spacing-l) var(--leo-spacing-xl);
+    margin: var(--leo-spacing-l) 0;
+    border-radius: var(--leo-radius-m);
+    border: 1px solid var(--leo-color-systemfeedback-success-icon);
+    background: var(--leo-color-systemfeedback-success-background);
+    color: var(--leo-color-systemfeedback-success-text);
+    font: var(--leo-font-small-regular);
+  }
+
+  .addon-catalog-message {
+    display: flex;
+    align-items: center;
+    gap: var(--leo-spacing-m);
+    padding: var(--leo-spacing-xl) 0;
+    font: var(--leo-font-default-regular);
+    color: var(--leo-color-text-secondary);
+  }
+
+  .addon-catalog-footnote {
+    font: var(--leo-font-small-regular);
+    color: var(--leo-color-text-secondary);
+    margin: var(--leo-spacing-m) 0 var(--leo-spacing-xl);
+  }
+
+  /* Add-on detail view (Screen 4) */
+  .addon-detail-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--leo-spacing-l);
+    color: var(--leo-color-text-primary);
+    font: var(--leo-font-heading-h4);
+    cursor: pointer;
+    background: none;
+    border: none;
+    padding: 0;
+  }
+
+  .addon-detail-back:hover {
+    color: var(--leo-color-text-interactive);
+  }
+
+  .addon-detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--leo-spacing-xl);
+  }
+
+  .addon-detail-title {
+    font: var(--leo-font-heading-h2);
+    color: var(--leo-color-text-primary);
+    margin: 0;
+  }
+
+  .addon-detail-meta {
+    font: var(--leo-font-small-regular);
+    color: var(--leo-color-text-secondary);
+    margin-top: var(--leo-spacing-s);
+  }
+
+  .addon-detail-desc {
+    font: var(--leo-font-default-regular);
+    color: var(--leo-color-text-primary);
+    margin-top: var(--leo-spacing-m);
+  }
+
+  .addon-detail-cta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--leo-spacing-s);
+    flex-shrink: 0;
+  }
+
+  .addon-detail-warning {
+    padding: var(--leo-spacing-l) var(--leo-spacing-xl);
+    margin-top: var(--leo-spacing-xl);
+    border-radius: var(--leo-radius-m);
+    background: var(--leo-color-systemfeedback-warning-background);
+    color: var(--leo-color-systemfeedback-warning-text);
+    font: var(--leo-font-small-regular);
+  }
+
+  .addon-detail-adds-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--leo-spacing-l) 0;
+    border-bottom: 1px solid var(--leo-color-divider-subtle);
+    font: var(--leo-font-default-regular);
+    color: var(--leo-color-text-primary);
+  }
+
+  .addon-detail-adds-row:last-of-type {
+    border-bottom: none;
+  }
+
+  .addon-view-code-link {
+    color: var(--leo-color-text-interactive);
+    font: var(--leo-font-small-semibold);
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .addon-view-code-link:hover {
+    text-decoration: underline;
+  }
+
+  .addon-code-viewer {
+    margin: 0;
+    padding: var(--leo-spacing-l);
+    border-radius: var(--leo-radius-m);
+    background: var(--leo-color-container-highlight);
+    font: var(--leo-font-monospace-small);
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 400px;
+    overflow: auto;
+  }
+
+  /* My add-ons (Screen 7) */
+  .my-addons-publishing-as {
+    margin-top: var(--leo-spacing-l);
+    padding-bottom: var(--leo-spacing-m);
+    border-bottom: 1px solid var(--leo-color-divider-subtle);
+    font: var(--leo-font-small-semibold);
+    color: var(--leo-color-text-primary);
+  }
+
+  cr-dialog [slot="title"] {
+    font: var(--leo-font-heading-h3);
+    color: var(--leo-color-text-primary);
+  }
+
+  .addon-catalog-dialog-body {
+    font: var(--leo-font-default-regular);
+    color: var(--leo-color-text-primary);
+  }
+
+  .addon-catalog-dialog-body ul {
+    padding-inline-start: var(--leo-spacing-xl);
+  }
+
+  .addon-catalog-dialog-buttons {
+    display: flex;
+    justify-content: flex-start;
+    gap: var(--leo-spacing-m);
+  }
+
+  .addon-catalog-dialog-buttons leo-button {
+    width: auto;
+    flex: 0 0 auto;
+  }
+
+  .publish-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--leo-spacing-s);
+    margin-bottom: var(--leo-spacing-xl);
+  }
+
+  .publish-label {
+    font: var(--leo-font-small-semibold);
+    color: var(--leo-color-text-primary);
+  }
+
+  .publish-title-input {
+    max-width: 420px;
+  }
+
+  .publish-row {
+    display: flex;
+    gap: var(--leo-spacing-2xl);
+    align-items: flex-start;
+  }
+
+  .publish-author-row {
+    display: flex;
+    align-items: center;
+    gap: var(--leo-spacing-m);
+  }
+
+  .publish-hint {
+    font: var(--leo-font-x-small-regular);
+    color: var(--leo-color-text-secondary);
+    margin-top: var(--leo-spacing-s);
+  }
+
+  .publish-section-title {
+    font: var(--leo-font-default-semibold);
+    color: var(--leo-color-text-primary);
+    margin-bottom: var(--leo-spacing-m);
+  }
+
+  .publish-group-header {
+    padding: var(--leo-spacing-m) var(--leo-spacing-l);
+    border-radius: var(--leo-radius-m);
+    background: var(--leo-color-container-highlight);
+    font: var(--leo-font-small-regular);
+    color: var(--leo-color-text-primary);
+    margin: var(--leo-spacing-m) 0;
+  }
+
+  .publish-extra-filters {
+    margin-top: var(--leo-spacing-m);
+  }
+
+  .publish-filter-textarea {
+    --cr-input-font-family: monospace;
+  }
+
+  .publish-confirm-list {
+    padding-inline-start: var(--leo-spacing-xl);
+    margin: var(--leo-spacing-m) 0;
+  }
+
+  .publish-confirm-list li {
+    margin-bottom: var(--leo-spacing-s);
+  }
+
+  .publish-confirm-not-sent {
+    font: var(--leo-font-default-semibold);
+    color: var(--leo-color-systemfeedback-success-text);
+    margin: var(--leo-spacing-xl) 0;
+  }
+
+  .publish-confirm-warning {
+    padding: var(--leo-spacing-l) var(--leo-spacing-xl);
+    border-radius: var(--leo-radius-m);
+    background: var(--leo-color-systemfeedback-warning-background);
+    color: var(--leo-color-systemfeedback-warning-text);
+    font: var(--leo-font-small-regular);
+  }
+
+  .publish-confirm-note {
+    font: var(--leo-font-small-regular);
+    color: var(--leo-color-text-secondary);
+    margin-top: var(--leo-spacing-xl);
+  }
+
+  .publish-rule-list {
+    max-height: 200px;
+    overflow-y: auto;
+  }
+
+  .publish-rule {
+    display: flex;
+    padding: var(--leo-spacing-s) var(--leo-spacing-l);
+  }
+
+  .publish-rule code {
+    font: var(--leo-font-monospace-small);
+    word-break: break-all;
+  }
+
+  .publish-scriptlet {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    gap: var(--leo-spacing-xl);
+    align-items: center;
+    padding: var(--leo-spacing-m) var(--leo-spacing-l);
+    font: var(--leo-font-small-regular);
+  }
+
+  .publish-scriptlet-invalid {
+    display: flex;
+    align-items: center;
+    gap: var(--leo-spacing-m);
+    --leo-icon-color: var(--leo-color-systemfeedback-error-icon);
+  }
+
+  .publish-name-ok {
+    font: var(--leo-font-small-regular);
+    color: var(--leo-color-systemfeedback-success-text);
+  }
+
+  .publish-name-error {
+    font: var(--leo-font-small-regular);
+    color: var(--leo-color-systemfeedback-error-text);
+  }
+
+  .publish-success {
+    font: var(--leo-font-small-regular);
+    color: var(--leo-color-systemfeedback-success-text);
+    margin-bottom: var(--leo-spacing-xl);
+  }
+
+  .publish-actions {
+    display: flex;
+    gap: var(--leo-spacing-m);
+    margin: var(--leo-spacing-xl) 0;
+  }
+
+  .my-addons-row {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--leo-spacing-xl);
+  }
+
   #adblock-section .settings-box:first-child {
     border-top: transparent;
   }
 </style>
 
 <settings-subpage page-title="$i18n{adblockContentFiltersLabel}">
+<!-- Screen 4: Add-on detail view -->
+<template is="dom-if" if="[[selectedAddon_]]" restamp>
+  <div id="addon-detail-section">
+    <div class="settings-box">
+      <div class="flex">
+        <button class="addon-detail-back" on-click="handleBackToCatalog_">
+          <leo-icon name="arrow-left"></leo-icon>
+          <span>Add-on catalog</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="settings-box">
+      <div class="flex">
+        <div class="addon-detail-header">
+          <div class="flex">
+            <div class="addon-title-line">
+              <h2 class="addon-detail-title">[[selectedAddon_.title]]</h2>
+              <template is="dom-if"
+                  if="[[isOwnAddon_(selectedAddon_, publishedAddons_)]]">
+                <span class="addon-badge-yours">Yours</span>
+              </template>
+            </div>
+            <div class="addon-detail-meta">
+              Created by [[formatAuthor_(selectedAddon_.author)]] ·
+              Category [[selectedAddon_.category]]
+            </div>
+            <div class="addon-detail-desc">[[selectedAddon_.description]]</div>
+            <div class="addon-meta">
+              <span class="addon-meta-downloads">
+                <leo-icon name="download"></leo-icon>
+                [[formatDownloads_(selectedAddon_.downloads)]]
+              </span>
+              <span>·</span>
+              <span>
+                Published [[formatCatalogDate_(selectedAddon_.published_at)]]
+              </span>
+              <span>·</span>
+              <span>
+                Updated [[formatCatalogDate_(selectedAddon_.updated_at)]]
+              </span>
+            </div>
+          </div>
+
+          <div class="addon-detail-cta">
+            <template is="dom-if"
+                if="[[isOwnAddon_(selectedAddon_, publishedAddons_)]]">
+              <span class="addon-status-label">Yours</span>
+            </template>
+            <template is="dom-if"
+                if="[[!isOwnAddon_(selectedAddon_, publishedAddons_)]]">
+              <template is="dom-if"
+                  if="[[isAddonInstalled_(selectedAddon_, installedAddons_)]]">
+                <leo-button kind="outline"
+                    on-click="handleRemoveSelectedAddon_">
+                  Remove
+                </leo-button>
+              </template>
+              <template is="dom-if"
+                  if="[[!isAddonInstalled_(selectedAddon_, installedAddons_)]]">
+                <leo-button
+                    isDisabled$="[[addonNeedsDeveloperMode_(selectedAddon_, developerModePref_.value)]]"
+                    isLoading$="[[isAddonDownloading_(selectedAddon_, downloadingAddonId_)]]"
+                    on-click="handleDownloadSelectedAddon_">
+                  Download
+                </leo-button>
+                <template is="dom-if"
+                    if="[[addonNeedsDeveloperMode_(selectedAddon_, developerModePref_.value)]]">
+                  <div class="addon-needs-dev-mode">
+                    Needs Developer mode<br>
+                    <a href="#" on-click="handleTurnOnDeveloperMode_">Turn on</a>
+                  </div>
+                </template>
+              </template>
+            </template>
+          </div>
+        </div>
+
+        <template is="dom-if" if="[[downloadSuccessMessage_]]">
+          <div class="addon-download-banner">[[downloadSuccessMessage_]]</div>
+        </template>
+        <template is="dom-if" if="[[downloadErrorMessage_]]">
+          <div class="publish-name-error" role="alert">
+            [[downloadErrorMessage_]]
+          </div>
+        </template>
+
+        <template is="dom-if" if="[[hasScriptlets_(selectedAddon_)]]">
+          <div class="addon-detail-warning">
+            Scriptlets run code on the pages you visit. Read the code below and
+            only download add-ons from people you trust.
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <div class="settings-box">
+      <div class="flex">
+        <div class="label shields-primary-title">What it adds</div>
+
+        <template is="dom-if" if="[[getAddonRuleCount_(selectedAddon_)]]">
+          <div class="addon-detail-adds-row">
+            <span>Filter rules: [[getAddonRuleCount_(selectedAddon_)]]</span>
+            <a href="#" class="addon-view-code-link"
+                on-click="handleViewRulesCode_">
+              View code
+            </a>
+          </div>
+        </template>
+
+        <template is="dom-repeat" items="[[selectedAddon_.scriptlets]]">
+          <div class="addon-detail-adds-row">
+            <span>[[getScriptletDisplayName_(item.name)]]</span>
+            <a href="#" class="addon-view-code-link"
+                on-click="handleViewScriptletCode_">
+              View code
+            </a>
+          </div>
+        </template>
+
+        <template is="dom-if" if="[[hasScriptlets_(selectedAddon_)]]">
+          <div class="addon-catalog-footnote">
+            Scriptlet names start with the add-on name.
+          </div>
+        </template>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template is="dom-if" if="[[showCodeViewer_]]" restamp>
+  <cr-dialog show-on-attach on-close="handleCloseCodeViewer_">
+    <div slot="title">[[codeViewerTitle_]]</div>
+    <div slot="body">
+      <pre class="addon-code-viewer"><code>[[codeViewerContent_]]</code></pre>
+    </div>
+    <div slot="button-container" class="addon-catalog-dialog-buttons">
+      <leo-button kind="outline" on-click="handleCloseCodeViewer_">
+        Close
+      </leo-button>
+    </div>
+  </cr-dialog>
+</template>
+
+<!-- Main Content filtering view -->
+<template is="dom-if" if="[[!selectedAddon_]]" restamp>
 <div id="adblock-section">
   <div class="settings-box">
     <div class="flex">
@@ -242,6 +849,224 @@
         </div>
     </div>
   </div>
+
+  <!-- TODO: Replace add-on catalog text with localized strings. -->
+  <div class="settings-box">
+    <div class="flex">
+      <template is="dom-if" if="[[!catalogEnabled_]]" restamp>
+        <div class="label shields-primary-title">Add-on catalog</div>
+        <div class="label secondary shields-secondary-title">
+          Add-ons made by other users, with filters and scriptlets.<br>
+          Opening the catalog contacts a server, which can see your IP address.<br>
+          The catalog is off until you turn it on.
+        </div>
+        <div class="addon-catalog-status">
+          <div class="flex">
+            <div class="addon-catalog-status-title">Catalog is off.</div>
+            <div class="addon-catalog-status-desc">
+              Nothing has been sent to any server.
+            </div>
+          </div>
+          <leo-button on-click="handleTurnOnCatalog_">Turn on catalog</leo-button>
+        </div>
+      </template>
+      <template is="dom-if" if="[[catalogEnabled_]]" restamp>
+        <div class="addon-catalog-header">
+          <div class="flex">
+            <div class="label shields-primary-title">Add-on Catalog</div>
+            <div class="label secondary shields-secondary-title">
+              Add-ons made by other users. Open one to read its code before
+              downloading.
+            </div>
+          </div>
+          <label class="addon-catalog-toggle">
+            <span>Catalog on</span>
+            <leo-toggle checked="[[catalogEnabled_]]"
+                on-change="handleCatalogToggle_">
+            </leo-toggle>
+          </label>
+        </div>
+        <cr-input type="search" class="addon-catalog-search"
+            placeholder="Search by title, author or category"
+            value="[[catalogSearch_]]" on-input="onCatalogSearchInput_">
+          <span class="addon-catalog-search-icon" slot="inline-suffix">
+            <iron-icon icon="search"></iron-icon>
+          </span>
+        </cr-input>
+        <div class="addon-catalog-filters">
+          <select class="md-select" aria-label="Category"
+              on-change="onCatalogCategoryChange_">
+            <option value="">Category: All</option>
+            <template is="dom-repeat"
+                items="[[getCatalogCategories_(catalogAddons_)]]">
+              <option value="[[item]]">[[item]]</option>
+            </template>
+          </select>
+          <select class="md-select" aria-label="Sort by"
+              on-change="onCatalogSortChange_">
+            <option value="downloads">Sort: Most downloaded</option>
+            <option value="newest">Sort: Newest</option>
+            <option value="title">Sort: Title</option>
+          </select>
+        </div>
+        <template is="dom-if" if="[[isEqual_(catalogLoadState_, 'loading')]]">
+          <div class="addon-catalog-message">
+            <leo-progressring></leo-progressring>
+            <span>Loading catalog…</span>
+          </div>
+        </template>
+        <template is="dom-if" if="[[isEqual_(catalogLoadState_, 'failed')]]">
+          <div class="addon-catalog-message">
+            <span>Couldn't reach the catalog server.</span>
+            <leo-button kind="outline" size="small" on-click="loadCatalog_">
+              Try again
+            </leo-button>
+          </div>
+        </template>
+        <template is="dom-if"
+            if="[[isCatalogEmpty_(catalogLoadState_, catalogAddons_)]]">
+          <div class="addon-catalog-message">No add-ons in the catalog yet.</div>
+        </template>
+      </template>
+
+      <!-- Catalog add-ons plus add-ons on this device. Shown while the catalog
+           is off too, so downloaded add-ons can still be managed. -->
+      <template is="dom-if" if="[[catalogRows_.length]]">
+        <div role="table">
+          <div class="addon-catalog-row header" role="row">
+            <span role="columnheader">Add-ons</span>
+            <span role="columnheader">Active</span>
+            <span role="columnheader">Action</span>
+          </div>
+          <template is="dom-repeat" items="[[catalogRows_]]">
+            <div class="addon-catalog-row" role="row">
+              <div role="cell"
+                  class$="addon-info [[getAddonInfoClass_(item, catalogAddons_)]]"
+                  on-click="handleOpenAddonDetail_">
+                <div class="addon-title-line">
+                  <span class="addon-title">[[item.title]]</span>
+                  <template is="dom-if"
+                      if="[[isOwnAddon_(item, publishedAddons_)]]">
+                    <span class="addon-badge-yours">Yours</span>
+                  </template>
+                </div>
+                <div class="addon-meta">
+                  <span>[[item.category]]</span>
+                  <template is="dom-if" if="[[item.updated_at]]">
+                    <span>· Updated [[formatCatalogDate_(item.updated_at)]]</span>
+                  </template>
+                  <template is="dom-if" if="[[hasDownloadCount_(item)]]">
+                    <span>·</span>
+                    <span class="addon-meta-downloads">
+                      <leo-icon name="download"></leo-icon>
+                      [[formatDownloads_(item.downloads)]]
+                    </span>
+                  </template>
+                </div>
+                <template is="dom-if"
+                    if="[[addonNeedsDeveloperMode_(item, developerModePref_.value)]]">
+                  <div class="addon-needs-dev-mode">
+                    Needs Developer mode ·
+                    <a href="#" on-click="handleTurnOnDeveloperMode_">Turn on</a>
+                  </div>
+                </template>
+              </div>
+
+              <div role="cell">
+                <leo-toggle size="small"
+                    checked="[[isAddonActive_(item, installedAddons_, publishedAddons_)]]"
+                    disabled="[[!canToggleAddon_(item, installedAddons_, developerModePref_.value)]]"
+                    on-change="handleInstalledAddonToggle_">
+                </leo-toggle>
+              </div>
+
+              <div role="cell">
+                <template is="dom-if"
+                    if="[[isOwnAddon_(item, publishedAddons_)]]">
+                  <span class="addon-status-label">Yours</span>
+                </template>
+                <template is="dom-if"
+                    if="[[!isOwnAddon_(item, publishedAddons_)]]">
+                  <template is="dom-if"
+                      if="[[isAddonInstalled_(item, installedAddons_)]]">
+                    <leo-button kind="outline" size="small"
+                        on-click="handleRemoveInstalledAddon_">
+                      Remove
+                    </leo-button>
+                  </template>
+                  <template is="dom-if"
+                      if="[[!isAddonInstalled_(item, installedAddons_)]]">
+                    <leo-button size="small"
+                        isDisabled$="[[addonNeedsDeveloperMode_(item, developerModePref_.value)]]"
+                        isLoading$="[[isAddonDownloading_(item, downloadingAddonId_)]]"
+                        on-click="handleDownloadAddon_">
+                      Download
+                    </leo-button>
+                  </template>
+                </template>
+              </div>
+            </div>
+          </template>
+        </div>
+      </template>
+
+      <template is="dom-if"
+          if="[[shouldShowExpandCatalog_(catalogAddons_, catalogSearch_, catalogCategory_, catalogExpanded_)]]">
+        <div class="addon-catalog-expand">
+          <leo-button kind="outline" size="small"
+              on-click="handleShowFullCatalog_">
+            Show full catalog
+          </leo-button>
+        </div>
+      </template>
+
+      <template is="dom-if" if="[[downloadSuccessMessage_]]">
+        <div class="addon-download-banner">[[downloadSuccessMessage_]]</div>
+      </template>
+      <template is="dom-if" if="[[downloadErrorMessage_]]">
+        <div class="publish-name-error" role="alert">
+          [[downloadErrorMessage_]]
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <template is="dom-if" if="[[showCatalogDialog_]]" restamp>
+    <cr-dialog show-on-attach on-close="handleCatalogDialogCancel_">
+      <div slot="title">Turn on the add-on catalog?</div>
+      <div slot="body" class="addon-catalog-dialog-body">
+        <p>
+          Brave will connect to a catalog server to show add-ons made by other
+          users.
+        </p>
+        <ul>
+          <li>The server will see your internet address (IP address).</li>
+          <li>
+            Brave loads the whole catalog at once, so the server does not know
+            which add-on you look at.
+          </li>
+          <li>
+            Brave sends nothing about you: no filters, no scriptlets, no
+            browsing data.
+          </li>
+        </ul>
+        <p>
+          You can turn it off at any time. This stops future contact, but
+          add-ons you already downloaded stay on your device.
+        </p>
+      </div>
+      <div slot="button-container" class="addon-catalog-dialog-buttons">
+        <leo-button kind="outline" on-click="handleCatalogDialogCancel_">
+          Not now
+        </leo-button>
+        <leo-button on-click="handleCatalogDialogConfirm_">Turn on</leo-button>
+        <leo-button kind="plain" on-click="handleCatalogLearnMore_">
+          Learn more
+        </leo-button>
+      </div>
+    </cr-dialog>
+  </template>
+
   <div class="settings-box">
     <div class="flex">
       <div class="label shields-primary-title">
@@ -294,16 +1119,6 @@
               >
                 [[item.title]]
               </span>
-              <!--
-                /* "Last updated" column can have four distinct states:
-                * No update ever attempted: fine to show blank
-                * Update attempted and failed, and never succeeded previously: show
-                * "Download failure"
-                * Update attempted and failed, but succeeded previously: show
-                * "Download failure since + last updated time"
-                * Update attempted and succeeded: show the last updated time
-                */
-              -->
               <span>
                 <template is="dom-if" if="[[isEqual_(item.last_update_attempt, 0)]]">
                   <span>—</span>
@@ -328,7 +1143,7 @@
         </div>
       </template>
     </div>
-</div>
+  </div>
 
 <settings-toggle-button
   class="cr-row"
@@ -345,9 +1160,278 @@
       </div>
       <div class="label secondary shields-secondary-title" inner-h-t-m-l="[[getStringHtml_('adblockCustomFiltersDesc', 'https://support.brave.app/hc/en-us/articles/6449369961741')]]"></div>
       <adblock-filter-editor
-        value="{{customFilters_}}"
+        value="{{manualCustomFilters_}}"
         on-save="handleSave_"
       ></adblock-filter-editor>
+    </div>
+  </div>
+</template>
+
+<!-- Screen 7: My add-ons -->
+<!-- TODO: Replace my add-ons text with localized strings. -->
+<template is="dom-if" if="[[developerModePref_.value]]" restamp>
+  <div class="settings-box">
+    <div class="flex">
+    <template is="dom-if" if="[[!showPublishForm_]]" restamp>
+      <div class="my-addons-row">
+        <div class="flex">
+          <div class="label shields-primary-title">My add-ons</div>
+          <template is="dom-if" if="[[!catalogEnabled_]]">
+            <div class="label secondary shields-secondary-title">
+              Publish your filters and scriptlets as an add-on for others to download.<br>
+              Turn on the catalog to publish.
+            </div>
+          </template>
+          <template is="dom-if" if="[[catalogEnabled_]]">
+            <div class="label secondary shields-secondary-title">
+              Add-ons you published. People who turn on the catalog can download
+              them.
+            </div>
+          </template>
+        </div>
+        <leo-button isDisabled$="[[!catalogEnabled_]]"
+            on-click="handlePublishAddon_">
+          Publish new add-on
+        </leo-button>
+      </div>
+
+      <template is="dom-if" if="[[storedAuthorNickname_]]">
+        <div class="my-addons-publishing-as">
+          Publishing as [[formatAuthor_(storedAuthorNickname_)]]
+        </div>
+      </template>
+
+      <template is="dom-if" if="[[publishedTitle_]]">
+        <div class="publish-success">
+          Published "[[publishedTitle_]]" to the catalog.
+        </div>
+      </template>
+
+      <template is="dom-if" if="[[deleteError_]]">
+        <div class="publish-name-error" role="alert">[[deleteError_]]</div>
+      </template>
+
+      <template is="dom-if" if="[[publishedAddons_.length]]">
+        <div role="list">
+          <template is="dom-repeat"
+              items="[[getMyAddons_(publishedAddons_, catalogAddons_)]]">
+            <div class="addon-list-row" role="listitem">
+              <div class="addon-info">
+                <div class="addon-title">[[item.title]]</div>
+                <div class="addon-meta">
+                  <span>[[item.category]]</span>
+                  <template is="dom-if" if="[[item.updated_at]]">
+                    <span>· Updated [[formatCatalogDate_(item.updated_at)]]</span>
+                  </template>
+                  <span>·</span>
+                  <span class="addon-meta-downloads">
+                    <leo-icon name="download"></leo-icon>
+                    [[formatDownloads_(item.downloads)]]
+                  </span>
+                </div>
+              </div>
+              <div class="addon-action">
+                <leo-button kind="outline" size="small"
+                    isDisabled$="[[!catalogEnabled_]]"
+                    isLoading$="[[isDeletingAddon_(item, deletingAddonId_)]]"
+                    on-click="handleDeleteMyAddon_">
+                  Delete
+                </leo-button>
+              </div>
+            </div>
+          </template>
+        </div>
+        <div class="addon-catalog-footnote">
+          Delete removes the add-on from the catalog. Copies people already
+          downloaded stay on their devices.
+        </div>
+      </template>
+    </template>
+
+    <template is="dom-if" if="[[showPublishForm_]]" restamp>
+      <div class="label shields-primary-title">Publish as add-on</div>
+      <div class="label secondary shields-secondary-title">
+        Your custom filters and scriptlets will be shared publicly in the
+        catalog.
+      </div>
+
+      <div class="publish-field">
+        <label class="publish-label" for="publishTitle">
+          Title (must be unique)
+        </label>
+        <cr-input id="publishTitle" class="publish-title-input"
+            value="{{publishTitle_}}" maxlength="100"
+            invalid="[[isPublishTitleTaken_(publishTitle_, catalogAddons_)]]"
+            error-message="This title is already used in the catalog.">
+        </cr-input>
+      </div>
+
+      <div class="publish-field">
+        <label class="publish-label" for="publishDescription">
+          Description
+        </label>
+        <cr-textarea id="publishDescription" value="{{publishDescription_}}"
+            placeholder="What does it block, and on which sites?" rows="2">
+        </cr-textarea>
+      </div>
+
+      <div class="publish-row">
+        <div class="publish-field">
+          <label class="publish-label" for="publishCategory">Category</label>
+          <select id="publishCategory" class="md-select"
+              on-change="onPublishCategoryChange_">
+            <template is="dom-repeat" items="[[catalogCategories_]]">
+              <option value="[[item]]"
+                  selected="[[isEqual_(item, publishCategory_)]]">
+                [[item]]
+              </option>
+            </template>
+          </select>
+        </div>
+        <div class="publish-field flex">
+          <label class="publish-label" for="publishAuthor">
+            Author nickname
+          </label>
+          <div class="publish-author-row">
+            <cr-input id="publishAuthor" class="flex" maxlength="40"
+                value="{{publishAuthor_}}">
+            </cr-input>
+            <leo-button kind="outline" on-click="handleSuggestNickname_">
+              Suggest one
+            </leo-button>
+          </div>
+          <div class="publish-hint">
+            Not your real name. Pick any nickname, or use a suggested one.<br>
+            Brave remembers it on this device and suggests it for your next
+            add-on.
+          </div>
+        </div>
+      </div>
+
+      <div class="publish-section-title">
+        What will be included in this add-on
+      </div>
+
+      <div class="publish-group-header">
+        Filter rules from your custom filters:
+        [[getSelectedRuleCount_(publishRules_.*)]] of [[publishRules_.length]]
+        selected
+      </div>
+      <template is="dom-if" if="[[!publishRules_.length]]">
+        <div class="publish-hint">You have no custom filters.</div>
+      </template>
+      <div class="publish-rule-list">
+        <template is="dom-repeat" items="[[publishRules_]]">
+          <cr-checkbox class="publish-rule" checked="{{item.selected}}">
+            <code>[[item.text]]</code>
+          </cr-checkbox>
+        </template>
+      </div>
+
+      <div class="publish-field publish-extra-filters">
+        <label class="publish-label" for="publishExtraFilters">
+          Filter rules for this add-on
+        </label>
+        <cr-textarea id="publishExtraFilters" class="publish-filter-textarea"
+            value="{{publishExtraFilters_}}" rows="4" spellcheck="false"
+            placeholder="One rule per line, e.g. example.com##.newsletter-popup">
+        </cr-textarea>
+        <div class="publish-hint">
+          Added to the rules you selected above. Only shared in this add-on,
+          not added to your own custom filters.
+        </div>
+      </div>
+
+      <div class="publish-group-header">Scriptlets</div>
+      <template is="dom-if" if="[[!publishScriptlets_.length]]">
+        <div class="publish-hint">You have no custom scriptlets.</div>
+      </template>
+      <template is="dom-repeat" items="[[publishScriptlets_]]">
+        <div class="publish-scriptlet">
+          <cr-checkbox checked="{{item.selected}}"
+              hidden$="[[!isScriptletNameOk_(item, publishTitle_)]]">
+            [[item.displayName]]
+          </cr-checkbox>
+          <span class="publish-scriptlet-invalid"
+              hidden$="[[isScriptletNameOk_(item, publishTitle_)]]">
+            <leo-icon name="warning-circle-filled"></leo-icon>
+            [[item.displayName]]
+          </span>
+          <span class="publish-name-ok"
+              hidden$="[[!isScriptletNameOk_(item, publishTitle_)]]">
+            Name OK
+          </span>
+          <span class="publish-name-error"
+              hidden$="[[isScriptletNameOk_(item, publishTitle_)]]">
+            [[getScriptletNameError_(item, publishTitle_)]]
+          </span>
+        </div>
+      </template>
+      <div class="publish-hint">
+        Brave adds "user-" to scriptlet names on your device. This check
+        ignores it.
+      </div>
+
+      <template is="dom-if" if="[[isEqual_(publishState_, 'failed')]]">
+        <div class="publish-name-error" role="alert">[[publishError_]]</div>
+      </template>
+
+      <div class="publish-actions">
+        <leo-button on-click="handlePublishContinue_"
+            isDisabled$="[[!canPublish_(publishTitle_, publishAuthor_, publishCategory_, publishRules_.*, publishScriptlets_.*, publishExtraFilters_, catalogAddons_, publishState_)]]">
+          Continue
+        </leo-button>
+        <leo-button kind="outline" on-click="handlePublishCancel_">
+          Cancel
+        </leo-button>
+      </div>
+
+      <template is="dom-if" if="[[showPublishConfirm_]]" restamp>
+        <cr-dialog show-on-attach on-close="handlePublishConfirmCancel_"
+            no-cancel="[[isEqual_(publishState_, 'publishing')]]">
+          <div slot="title">Publish "[[publishTitle_]]" publicly?</div>
+          <div slot="body" class="addon-catalog-dialog-body">
+            <div>
+              This will be sent to the catalog server and shown to everyone:
+            </div>
+            <ul class="publish-confirm-list">
+              <li>Title, description and category</li>
+              <li>Author: @[[publishAuthor_]]</li>
+              <template is="dom-if" if="[[publishConfirmRuleCount_]]">
+                <li>[[getCountLabel_(publishConfirmRuleCount_, 'filter rule', 'filter rules')]]</li>
+              </template>
+              <template is="dom-if" if="[[publishConfirmScriptletCount_]]">
+                <li>
+                  [[getCountLabel_(publishConfirmScriptletCount_, 'scriptlet', 'scriptlets')]],
+                  including their code
+                </li>
+              </template>
+            </ul>
+            <div class="publish-confirm-not-sent">
+              Not sent: your browsing data, your other filters, your real name.
+            </div>
+            <div class="publish-confirm-warning">
+              Filter rules and scriptlets can contain private details, such as
+              the names of sites you use. Check them before publishing.
+            </div>
+            <div class="publish-confirm-note">
+              You can delete the add-on later, but people may already have
+              downloaded a copy.
+            </div>
+          </div>
+          <div slot="button-container" class="addon-catalog-dialog-buttons">
+            <leo-button on-click="handlePublishConfirm_"
+                isDisabled$="[[isEqual_(publishState_, 'publishing')]]">
+              [[getPublishConfirmLabel_(publishState_)]]
+            </leo-button>
+            <leo-button kind="outline" on-click="handlePublishConfirmCancel_"
+                isDisabled$="[[isEqual_(publishState_, 'publishing')]]">
+              Cancel
+            </leo-button>
+          </div>
+        </cr-dialog>
+      </template>
+    </template>
     </div>
   </div>
 </template>
@@ -358,9 +1442,11 @@
       <div class="label shields-primary-title">
         $i18n{adblockCustomSciptletsListLabel}
       </div>
-      <adblock-scriptlet-list>
+      <adblock-scriptlet-list scriptlet-addon-map="[[scriptletAddonMap_]]">
       </adblock-scriptlet-list>
     </div>
   </div>
+</template>
+</div>
 </template>
 </settings-subpage>

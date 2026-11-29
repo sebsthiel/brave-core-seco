@@ -7,12 +7,18 @@
 
 #include <string>
 #include <utility>
+#include <string_view>
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/json/json_reader.h"
+#include "base/json/json_writer.h"
 #include "base/json/values_util.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "brave/browser/brave_browser_process.h"
 #include "brave/components/brave_adblock/resources/grit/brave_adblock_generated_map.h"
@@ -26,8 +32,212 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/singleton_tabs.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_ui.h"
+#include "net/traffic_annotation/network_traffic_annotation.h"
+#include "services/network/public/cpp/header_util.h"
+#include "services/network/public/cpp/resource_request.h"
+#include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "services/network/public/cpp/simple_url_loader.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
 #include "ui/base/l10n/time_format.h"
+#include "url/gurl.h"
+
+namespace {
+
+// Test catalog server from brave-seco/addon-catalog. Override with
+// --addon-catalog-url=<url>.
+// TODO: Replace with the real catalog server URL.
+constexpr char kDefaultCatalogUrl[] = "http://localhost:3000/addons";
+constexpr char kCatalogUrlSwitch[] = "addon-catalog-url";
+constexpr size_t kMaxCatalogBytes = 5 * 1024 * 1024;
+constexpr base::TimeDelta kCatalogTimeout = base::Seconds(10);
+
+constexpr auto kCatalogTrafficAnnotation =
+    net::DefineNetworkTrafficAnnotation("brave_adblock_addon_catalog", R"(
+      semantics {
+        sender: "Brave Shields add-on catalog"
+        description:
+          "Downloads the whole catalog of user-made add-ons (filters and "
+          "scriptlets) so the user can browse it in settings."
+        trigger:
+          "The user turns on the add-on catalog in Shields settings, or opens "
+          "the content filters page while it is on."
+        data:
+          "No user data is sent. The server sees the user's IP address."
+        destination: OTHER
+      }
+      policy {
+        cookies_allowed: NO
+        setting:
+          "Turn the add-on catalog off in Shields content filter settings."
+      }
+    )");
+
+constexpr auto kPublishTrafficAnnotation =
+    net::DefineNetworkTrafficAnnotation("brave_adblock_addon_publish", R"(
+      semantics {
+        sender: "Brave Shields add-on catalog"
+        description:
+          "Publishes an add-on made of the user's selected custom filters and "
+          "scriptlets to the public add-on catalog."
+        trigger:
+          "The user fills in the publish form in Shields settings and confirms."
+        data:
+          "The add-on title, description, category, author nickname, and the "
+          "filter rules and scriptlets the user selected. The server sees the "
+          "user's IP address."
+        destination: OTHER
+      }
+      policy {
+        cookies_allowed: NO
+        setting:
+          "Only sent when the user publishes an add-on."
+      }
+    )");
+
+GURL GetCatalogUrl() {
+  const auto* command_line = base::CommandLine::ForCurrentProcess();
+  if (command_line->HasSwitch(kCatalogUrlSwitch)) {
+    return GURL(command_line->GetSwitchValueASCII(kCatalogUrlSwitch));
+  }
+  return GURL(kDefaultCatalogUrl);
+}
+
+constexpr auto kDeleteTrafficAnnotation =
+    net::DefineNetworkTrafficAnnotation("brave_adblock_addon_delete", R"(
+      semantics {
+        sender: "Brave Shields add-on catalog"
+        description:
+          "Deletes an add-on the user previously published to the catalog."
+        trigger:
+          "The user clicks Delete on one of their published add-ons in "
+          "Shields content filter settings."
+        data:
+          "The add-on ID. The server sees the user's IP address."
+        destination: OTHER
+      }
+      policy {
+        cookies_allowed: NO
+        setting:
+          "Only sent when the user deletes a published add-on."
+      }
+    )");
+
+constexpr auto kDownloadCountTrafficAnnotation =
+    net::DefineNetworkTrafficAnnotation("brave_adblock_addon_download_count", R"(
+      semantics {
+        sender: "Brave Shields add-on catalog"
+        description:
+          "Notifies the catalog server that an add-on was downloaded so its "
+          "download counter can be incremented."
+        trigger:
+          "The user clicks Download on an add-on in Shields content filter "
+          "settings."
+        data:
+          "The add-on ID. The server sees the user's IP address."
+        destination: OTHER
+      }
+      policy {
+        cookies_allowed: NO
+        setting:
+          "Only sent when the user downloads an add-on from the catalog."
+      }
+    )");
+
+GURL GetCatalogAddonUrl(int id, std::string_view suffix = "") {
+  std::string spec = GetCatalogUrl().spec();
+  while (!spec.empty() && spec.back() == '/') {
+    spec.pop_back();
+  }
+  spec += "/";
+  spec += base::NumberToString(id);
+  spec += suffix;
+  return GURL(spec);
+}
+
+// Copies only the expected fields from the server's response, so the page
+// never sees unexpected data. Returns nullopt if a required field is missing.
+std::optional<base::DictValue> SanitizeCatalogAddon(const base::Value& value) {
+  const base::DictValue* addon = value.GetIfDict();
+  if (!addon) {
+    return std::nullopt;
+  }
+
+  const std::optional<int> id = addon->FindInt("id");
+  const std::string* title = addon->FindString("title");
+  const std::string* author = addon->FindString("author");
+  const std::string* category = addon->FindString("category");
+  if (!id || !title || !author || !category) {
+    return std::nullopt;
+  }
+
+  base::DictValue result;
+  result.Set("id", *id);
+  result.Set("title", *title);
+  result.Set("author", *author);
+  result.Set("category", *category);
+  for (const char* key :
+       {"description", "filters", "published_at", "updated_at"}) {
+    const std::string* field = addon->FindString(key);
+    result.Set(key, field ? *field : std::string());
+  }
+  result.Set("version", addon->FindInt("version").value_or(1));
+  result.Set("downloads", addon->FindInt("downloads").value_or(0));
+
+  base::ListValue scriptlets;
+  if (const base::ListValue* list = addon->FindList("scriptlets")) {
+    for (const base::Value& item : *list) {
+      const base::DictValue* scriptlet = item.GetIfDict();
+      if (!scriptlet) {
+        continue;
+      }
+      const std::string* name = scriptlet->FindString("name");
+      const std::string* code = scriptlet->FindString("code");
+      if (!name || !code) {
+        continue;
+      }
+      scriptlets.Append(
+          base::DictValue().Set("name", *name).Set("code", *code));
+    }
+  }
+  result.Set("scriptlets", std::move(scriptlets));
+  return result;
+}
+
+// Builds the publish request body from only the expected fields.
+std::optional<base::DictValue> SanitizePublishRequest(
+    const base::DictValue& addon) {
+  base::DictValue result;
+  for (const char* key :
+       {"title", "author", "category", "description", "filters"}) {
+    const std::string* field = addon.FindString(key);
+    if (!field) {
+      return std::nullopt;
+    }
+    result.Set(key, *field);
+  }
+
+  base::ListValue scriptlets;
+  if (const base::ListValue* list = addon.FindList("scriptlets")) {
+    for (const base::Value& item : *list) {
+      const base::DictValue* scriptlet = item.GetIfDict();
+      const std::string* name = scriptlet ? scriptlet->FindString("name")
+                                          : nullptr;
+      const std::string* code = scriptlet ? scriptlet->FindString("code")
+                                          : nullptr;
+      if (!name || !code) {
+        return std::nullopt;
+      }
+      scriptlets.Append(
+          base::DictValue().Set("name", *name).Set("code", *code));
+    }
+  }
+  result.Set("scriptlets", std::move(scriptlets));
+  return result;
+}
+
+}  // namespace
 
 BraveAdBlockHandler::BraveAdBlockHandler() = default;
 
@@ -108,7 +318,27 @@ void BraveAdBlockHandler::RegisterMessages() {
       "brave_adblock.removeCustomScriptlet",
       base::BindRepeating(&BraveAdBlockHandler::RemoveCustomScriptlet,
                           base::Unretained(this)));
+
+  web_ui()->RegisterMessageCallback(
+      "brave_adblock.getCatalogAddons",
+      base::BindRepeating(&BraveAdBlockHandler::GetCatalogAddons,
+                          base::Unretained(this)));
+
+  web_ui()->RegisterMessageCallback(
+      "brave_adblock.publishCatalogAddon",
+      base::BindRepeating(&BraveAdBlockHandler::PublishCatalogAddon,
+                          base::Unretained(this)));
   pref_change_registrar_.Init(g_browser_process->local_state());
+
+  web_ui()->RegisterMessageCallback(
+      "brave_adblock.deleteCatalogAddon",
+      base::BindRepeating(&BraveAdBlockHandler::DeleteCatalogAddon,
+                          base::Unretained(this)));
+
+  web_ui()->RegisterMessageCallback(
+      "brave_adblock.recordCatalogAddonDownload",
+      base::BindRepeating(&BraveAdBlockHandler::RecordCatalogAddonDownload,
+                          base::Unretained(this)));
 }
 
 void BraveAdBlockHandler::OnJavascriptAllowed() {
@@ -365,6 +595,264 @@ void BraveAdBlockHandler::OnScriptletUpdateStatus(
   AllowJavascript();
   ResolveJavascriptCallback(callback_id,
                             base::Value(static_cast<int>(error_code)));
+}
+
+void BraveAdBlockHandler::GetCatalogAddons(const base::ListValue& args) {
+  CHECK(args.size() == 1u && args[0].is_string());
+  AllowJavascript();
+
+  auto request = std::make_unique<network::ResourceRequest>();
+  request->url = GetCatalogUrl();
+  request->method = "GET";
+  request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+  request->referrer_policy = net::ReferrerPolicy::NO_REFERRER;
+
+  auto url_loader = network::SimpleURLLoader::Create(
+      std::move(request), kCatalogTrafficAnnotation);
+  url_loader->SetTimeoutDuration(kCatalogTimeout);
+
+  auto url_loader_factory = Profile::FromWebUI(web_ui())
+                                ->GetDefaultStoragePartition()
+                                ->GetURLLoaderFactoryForBrowserProcess();
+
+  auto* url_loader_ptr = url_loader.get();
+  url_loader_ptr->DownloadToString(
+      url_loader_factory.get(),
+      base::BindOnce(&BraveAdBlockHandler::OnCatalogAddonsDownloaded,
+                     weak_factory_.GetWeakPtr(), args[0].GetString(),
+                     std::move(url_loader)),
+      kMaxCatalogBytes);
+}
+
+void BraveAdBlockHandler::OnCatalogAddonsDownloaded(
+    std::string callback_id,
+    std::unique_ptr<network::SimpleURLLoader> url_loader,
+    std::optional<std::string> body) {
+  if (!IsJavascriptAllowed()) {
+    return;
+  }
+
+  const auto* response_info = url_loader->ResponseInfo();
+  const bool succeeded = body && response_info && response_info->headers &&
+                         network::IsSuccessfulStatus(
+                             response_info->headers->response_code());
+  std::optional<base::ListValue> json =
+      succeeded ? base::JSONReader::ReadList(*body, base::JSON_PARSE_RFC)
+                : std::nullopt;
+  if (!json) {
+    RejectJavascriptCallback(base::Value(callback_id), base::Value());
+    return;
+  }
+
+  base::ListValue addons;
+  for (const base::Value& item : *json) {
+    if (auto addon = SanitizeCatalogAddon(item)) {
+      addons.Append(std::move(*addon));
+    }
+  }
+  ResolveJavascriptCallback(base::Value(callback_id), addons);
+}
+
+void BraveAdBlockHandler::PublishCatalogAddon(const base::ListValue& args) {
+  CHECK(args.size() == 2u && args[0].is_string() && args[1].is_dict());
+  AllowJavascript();
+
+  const std::string callback_id = args[0].GetString();
+  std::optional<base::DictValue> addon =
+      SanitizePublishRequest(args[1].GetDict());
+  std::optional<std::string> body =
+      addon ? base::WriteJson(*addon) : std::nullopt;
+  if (!body) {
+    RejectJavascriptCallback(
+        base::Value(callback_id),
+        base::DictValue().Set("error", "Invalid add-on data"));
+    return;
+  }
+
+  auto request = std::make_unique<network::ResourceRequest>();
+  request->url = GetCatalogUrl();
+  request->method = "POST";
+  request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+  request->referrer_policy = net::ReferrerPolicy::NO_REFERRER;
+
+  auto url_loader = network::SimpleURLLoader::Create(
+      std::move(request), kPublishTrafficAnnotation);
+  url_loader->AttachStringForUpload(*body, "application/json");
+  url_loader->SetTimeoutDuration(kCatalogTimeout);
+  // Read the body of 4xx responses too, so the server's error message (for
+  // example "title already exists") can be shown to the user.
+  url_loader->SetAllowHttpErrorResults(true);
+
+  auto url_loader_factory = Profile::FromWebUI(web_ui())
+                                ->GetDefaultStoragePartition()
+                                ->GetURLLoaderFactoryForBrowserProcess();
+
+  auto* url_loader_ptr = url_loader.get();
+  url_loader_ptr->DownloadToString(
+      url_loader_factory.get(),
+      base::BindOnce(&BraveAdBlockHandler::OnCatalogAddonPublished,
+                     weak_factory_.GetWeakPtr(), callback_id,
+                     std::move(url_loader)),
+      kMaxCatalogBytes);
+}
+
+void BraveAdBlockHandler::OnCatalogAddonPublished(
+    std::string callback_id,
+    std::unique_ptr<network::SimpleURLLoader> url_loader,
+    std::optional<std::string> body) {
+  if (!IsJavascriptAllowed()) {
+    return;
+  }
+
+  const auto* response_info = url_loader->ResponseInfo();
+  const int response_code = response_info && response_info->headers
+                                ? response_info->headers->response_code()
+                                : 0;
+  std::optional<base::DictValue> json =
+      body ? base::JSONReader::ReadDict(*body, base::JSON_PARSE_RFC)
+           : std::nullopt;
+
+  if (network::IsSuccessfulStatus(response_code) && json) {
+    if (auto addon = SanitizeCatalogAddon(base::Value(std::move(*json)))) {
+      ResolveJavascriptCallback(base::Value(callback_id), *addon);
+      return;
+    }
+  }
+
+  const std::string* server_error = json ? json->FindString("error") : nullptr;
+  RejectJavascriptCallback(
+      base::Value(callback_id),
+      base::DictValue()
+          .Set("status", response_code)
+          .Set("error", server_error ? *server_error
+                                     : "Couldn't reach the catalog server"));
+}
+
+void BraveAdBlockHandler::DeleteCatalogAddon(const base::ListValue& args) {
+  CHECK(args.size() == 2u && args[0].is_string() && args[1].is_int());
+  AllowJavascript();
+
+  const std::string callback_id = args[0].GetString();
+  const int addon_id = args[1].GetInt();
+  if (addon_id <= 0) {
+    RejectJavascriptCallback(
+        base::Value(callback_id),
+        base::DictValue().Set("error", "Invalid add-on ID"));
+    return;
+  }
+
+  auto request = std::make_unique<network::ResourceRequest>();
+  request->url = GetCatalogAddonUrl(addon_id);
+  request->method = "DELETE";
+  request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+  request->referrer_policy = net::ReferrerPolicy::NO_REFERRER;
+
+  auto url_loader = network::SimpleURLLoader::Create(
+      std::move(request), kDeleteTrafficAnnotation);
+  url_loader->SetTimeoutDuration(kCatalogTimeout);
+  url_loader->SetAllowHttpErrorResults(true);
+
+  auto url_loader_factory = Profile::FromWebUI(web_ui())
+                                ->GetDefaultStoragePartition()
+                                ->GetURLLoaderFactoryForBrowserProcess();
+
+  auto* url_loader_ptr = url_loader.get();
+  url_loader_ptr->DownloadToString(
+      url_loader_factory.get(),
+      base::BindOnce(&BraveAdBlockHandler::OnCatalogAddonDeleted,
+                     weak_factory_.GetWeakPtr(), callback_id,
+                     std::move(url_loader)),
+      kMaxCatalogBytes);
+}
+
+void BraveAdBlockHandler::OnCatalogAddonDeleted(
+    std::string callback_id,
+    std::unique_ptr<network::SimpleURLLoader> url_loader,
+    std::optional<std::string> body) {
+  if (!IsJavascriptAllowed()) {
+    return;
+  }
+
+  const auto* response_info = url_loader->ResponseInfo();
+  const int response_code = response_info && response_info->headers
+                                ? response_info->headers->response_code()
+                                : 0;
+  if (network::IsSuccessfulStatus(response_code)) {
+    ResolveJavascriptCallback(base::Value(callback_id), base::Value(true));
+    return;
+  }
+
+  std::optional<base::DictValue> json =
+      body ? base::JSONReader::ReadDict(*body, base::JSON_PARSE_RFC)
+           : std::nullopt;
+  const std::string* server_error = json ? json->FindString("error") : nullptr;
+  RejectJavascriptCallback(
+      base::Value(callback_id),
+      base::DictValue()
+          .Set("status", response_code)
+          .Set("error", server_error ? *server_error
+                                     : "Couldn't reach the catalog server"));
+}
+
+void BraveAdBlockHandler::RecordCatalogAddonDownload(
+    const base::ListValue& args) {
+  CHECK(args.size() == 2u && args[0].is_string() && args[1].is_int());
+  AllowJavascript();
+
+  const std::string callback_id = args[0].GetString();
+  const int addon_id = args[1].GetInt();
+  if (addon_id <= 0) {
+    RejectJavascriptCallback(base::Value(callback_id), base::Value());
+    return;
+  }
+
+  auto request = std::make_unique<network::ResourceRequest>();
+  request->url = GetCatalogAddonUrl(addon_id, "/download");
+  request->method = "POST";
+  request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+  request->referrer_policy = net::ReferrerPolicy::NO_REFERRER;
+
+  auto url_loader = network::SimpleURLLoader::Create(
+      std::move(request), kDownloadCountTrafficAnnotation);
+  url_loader->AttachStringForUpload("", "application/json");
+  url_loader->SetTimeoutDuration(kCatalogTimeout);
+
+  auto url_loader_factory = Profile::FromWebUI(web_ui())
+                                ->GetDefaultStoragePartition()
+                                ->GetURLLoaderFactoryForBrowserProcess();
+
+  auto* url_loader_ptr = url_loader.get();
+  url_loader_ptr->DownloadToString(
+      url_loader_factory.get(),
+      base::BindOnce(&BraveAdBlockHandler::OnCatalogAddonDownloadRecorded,
+                     weak_factory_.GetWeakPtr(), callback_id,
+                     std::move(url_loader)),
+      kMaxCatalogBytes);
+}
+
+void BraveAdBlockHandler::OnCatalogAddonDownloadRecorded(
+    std::string callback_id,
+    std::unique_ptr<network::SimpleURLLoader> url_loader,
+    std::optional<std::string> body) {
+  if (!IsJavascriptAllowed()) {
+    return;
+  }
+
+  const auto* response_info = url_loader->ResponseInfo();
+  const bool succeeded = body && response_info && response_info->headers &&
+                         network::IsSuccessfulStatus(
+                             response_info->headers->response_code());
+  std::optional<base::DictValue> json =
+      succeeded ? base::JSONReader::ReadDict(*body, base::JSON_PARSE_RFC)
+                : std::nullopt;
+  const std::optional<int> downloads =
+      json ? json->FindInt("downloads") : std::nullopt;
+  if (!downloads) {
+    RejectJavascriptCallback(base::Value(callback_id), base::Value());
+    return;
+  }
+
+  ResolveJavascriptCallback(base::Value(callback_id), base::Value(*downloads));
 }
 
 void BraveAdBlockHandler::RefreshSubscriptionsList() {
